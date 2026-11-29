@@ -16,6 +16,7 @@ public class ScoreRequest {
 
     @NotBlank
     private String mode;
+    private Integer scoringVersion;
 
     public BigDecimal getScore() {
         return score;
@@ -31,5 +32,13 @@ public class ScoreRequest {
 
     public void setMode(String mode) {
         this.mode = mode;
+    }
+
+    public Integer getScoringVersion() {
+        return scoringVersion;
+    }
+
+    public void setScoringVersion(Integer scoringVersion) {
+        this.scoringVersion = scoringVersion;
     }
 }

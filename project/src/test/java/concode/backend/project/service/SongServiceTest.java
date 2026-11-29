@@ -12,15 +12,19 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import concode.backend.project.dto.ChallengeResponse;
 import concode.backend.project.dto.GuessRequest;
 import concode.backend.project.dto.GuessResponse;
+import concode.backend.project.dto.SurvivalRequest;
+import concode.backend.project.dto.SurvivalSongGroup;
 import concode.backend.project.model.Song;
 import concode.backend.project.repository.SongRepository;
 
@@ -56,6 +60,41 @@ class SongServiceTest {
         assertEquals("random", response.getType());
         assertNull(response.getDate());
         assertNotNull(response.getYoutubeVideoId());
+    }
+
+    @Test
+    void filtersSurvivalPoolAndExcludesPlayedVideos() {
+        SongRepository repository = mock(SongRepository.class);
+        when(repository.findAll(any(Sort.class))).thenReturn(List.of(
+                new Song("One", "Artist", "first", "Pop", 2000),
+                new Song("Two", "Artist", "second", "K-Pop", 2009),
+                new Song("Three", "Artist", "third", "Alternative Rock", 2005),
+                new Song("Four", "Artist", "fourth", "Pop", 2010)));
+        SongService service = new SongService(repository);
+
+        assertTrue(service.getSurvivalOptions().contains(new SurvivalSongGroup(2000, "Pop", 2)));
+        assertTrue(service.getSurvivalOptions().contains(new SurvivalSongGroup(2000, "Rock & Metal", 1)));
+        ChallengeResponse remaining = service.getNextSurvivalChallenge(new SurvivalRequest(2000, "Pop", Set.of("first")))
+                .orElseThrow();
+        assertEquals("second", remaining.getYoutubeVideoId());
+        assertEquals("K-Pop", remaining.getGenre());
+        assertTrue(service.getNextSurvivalChallenge(new SurvivalRequest(2000, "Pop", Set.of("first", "second"))).isEmpty());
+    }
+
+    @Test
+    void acceptsNormalizedSurvivalAliasesWithoutChangingDailyMatching() {
+        SongRepository repository = mock(SongRepository.class);
+        Song song = new Song("Single Ladies", "Beyoncé", "video", "Pop", 2008);
+        song.setTitleAliases("Single Ladies (Put a Ring on It)\nOther Title");
+        song.setArtistAliases("Queen Bey");
+        when(repository.findByYoutubeVideoId("video")).thenReturn(Optional.of(song));
+        SongService service = new SongService(repository);
+        GuessRequest request = new GuessRequest("video", "SINGLE LADIES (PUT A RING ON IT)", "Queen Bey!", (String) null, null);
+
+        assertTrue(service.checkSurvivalGuess(request).isComplete());
+        assertEquals("Single Ladies", service.checkSurvivalGuess(request).getAnswer().getTitle());
+        assertFalse(service.checkGuess(request).isComplete());
+        assertFalse(service.checkSurvivalGuess(new GuessRequest("video", "Other Titlx", "Queen Bey", (String) null, null)).isCorrectTitle());
     }
 
     @Test

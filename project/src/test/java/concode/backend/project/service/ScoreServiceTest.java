@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -58,6 +59,25 @@ class ScoreServiceTest {
         ScoreService scoreService = new ScoreService(mock(ScoreRepository.class), mock(ProfileService.class));
 
         assertThrows(ResponseStatusException.class, () -> scoreService.saveScore(request("8", "WEEKLY"), java.util.UUID.randomUUID()));
+    }
+
+    @Test
+    void scoresFromTheOldSurvivalVersionDoNotBlockCurrentScores() {
+        ScoreRepository repository = mock(ScoreRepository.class);
+        UUID user = UUID.randomUUID();
+        when(repository.existsByUserIdAndModeAndChallengeDateAndScoringVersion(user, ScoreMode.RANDOM,
+                LocalDate.now(java.time.ZoneId.of("Europe/Helsinki")), null)).thenReturn(true);
+        when(repository.save(any(Score.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        ProfileService profiles = mock(ProfileService.class);
+        when(profiles.getUsername(user)).thenReturn("Ada");
+        ScoreService service = new ScoreService(repository, profiles);
+        ScoreRequest current = request("20", "random");
+        current.setScoringVersion(2);
+
+        assertThrows(ResponseStatusException.class, () -> service.saveScore(request("2", "random"), user));
+        assertEquals(new BigDecimal("20"), service.saveScore(current, user).getScore());
+        service.getRandomLeaderboard();
+        verify(repository).findTop10RandomLeaderboardByBestScorePerUser(2);
     }
 
     private ScoreRequest request(String score, String mode) {

@@ -14,17 +14,18 @@ public interface ScoreRepository extends JpaRepository<Score, Long> {
 
     List<Score> findTop10ByModeOrderByScoreDescCreatedAtAsc(ScoreMode mode);
 
-    boolean existsByUserIdAndModeAndChallengeDate(java.util.UUID userId, ScoreMode mode, LocalDate challengeDate);
+    boolean existsByUserIdAndModeAndChallengeDateAndScoringVersion(java.util.UUID userId, ScoreMode mode,
+            LocalDate challengeDate, Integer scoringVersion);
 
     @Query(value = """
             SELECT * FROM (
                 SELECT DISTINCT ON (user_id) *
                 FROM scores
-                WHERE mode = 'RANDOM' AND user_id IS NOT NULL
+                WHERE mode = 'RANDOM' AND scoring_version = :scoringVersion AND user_id IS NOT NULL
                 ORDER BY user_id, score DESC, created_at ASC
             ) AS best_scores
             ORDER BY score DESC, created_at ASC
             LIMIT 10
             """, nativeQuery = true)
-    List<Score> findTop10RandomLeaderboardByBestScorePerUser();
+    List<Score> findTop10RandomLeaderboardByBestScorePerUser(int scoringVersion);
 }

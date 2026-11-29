@@ -78,6 +78,7 @@
   },
   {
     "title": "Single Ladies",
+    "titleAliases": "Single Ladies (Put a Ring on It)",
     "artist": "Beyoncé",
     "youtubeVideoId": "4m1EFMoRFvY",
         "year": 2008,
@@ -170,6 +171,7 @@
   {
     "title": "November Rain",
     "artist": "Guns N' Roses",
+    "artistAliases": "GNR\nGuns and Roses",
     "youtubeVideoId": "8SbUC-UaAxE",
         "year": 1991,
     "genre": "Hard Rock"
