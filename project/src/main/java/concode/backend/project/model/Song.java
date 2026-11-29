@@ -19,6 +19,10 @@ public class Song {
     @Column(name = "release_year")
     private Integer year;
     private String genre;
+    @Column(columnDefinition = "text")
+    private String titleAliases;
+    @Column(columnDefinition = "text")
+    private String artistAliases;
 
     public Song() {
     }
@@ -77,5 +81,21 @@ public class Song {
 
     public void setGenre(String genre) {
         this.genre = genre;
+    }
+
+    public String getTitleAliases() {
+        return titleAliases;
+    }
+
+    public void setTitleAliases(String titleAliases) {
+        this.titleAliases = titleAliases;
+    }
+
+    public String getArtistAliases() {
+        return artistAliases;
+    }
+
+    public void setArtistAliases(String artistAliases) {
+        this.artistAliases = artistAliases;
     }
 }

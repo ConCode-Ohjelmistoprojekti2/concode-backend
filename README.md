@@ -104,6 +104,17 @@ The database model may be expanded in future development to support user account
 
 ## Leaderboards
 
+Before deploying Survival scoring version 2 against an existing database, run
+[`project/database/survival-improvements.sql`](project/database/survival-improvements.sql)
+in the Supabase SQL Editor. It keeps old scores, adds the scoring version, updates
+the daily uniqueness index to include the scoring version, and seeds selected
+Survival aliases. For a new database, initialize the schema and run
+[`project/database/leaderboard.sql`](project/database/leaderboard.sql) first.
+
+To add accepted Survival answers, edit `song.title_aliases` or `song.artist_aliases`
+with one spelling per line. Aliases are matched after normalization and are used
+by the Survival guess endpoint. Daily Song keeps its existing matching rules.
+
 The backend includes a simple, anonymous leaderboard. The frontend calculates the score from the existing guess responses and sends the final total with a player name. 
 
 Before using it, run [`project/database/leaderboard.sql`](project/database/leaderboard.sql) once in the Supabase SQL Editor. In a local setup, Hibernate may create the `scores` table automatically because `spring.jpa.hibernate.ddl-auto=update` is enabled, but the SQL file also adds the leaderboard indexes.

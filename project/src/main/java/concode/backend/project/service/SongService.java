@@ -5,7 +5,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -17,11 +21,14 @@ import concode.backend.project.dto.ChallengeResponse;
 import concode.backend.project.dto.GuessRequest;
 import concode.backend.project.dto.GuessResponse;
 import concode.backend.project.dto.GuessResponse.AnswerResponse;
+import concode.backend.project.dto.SurvivalRequest;
+import concode.backend.project.dto.SurvivalSongGroup;
 import concode.backend.project.model.Song;
 import concode.backend.project.repository.SongRepository;
 
 @Service
 public class SongService {
+    private record SurvivalCategory(Integer decade, String genre) {}
 
     private static final ZoneId DAILY_CHALLENGE_ZONE = ZoneId.of("Europe/Helsinki");
 
@@ -38,6 +45,49 @@ public class SongService {
         return toChallengeResponse("random", null, song);
     }
 
+    public Optional<ChallengeResponse> getNextSurvivalChallenge(SurvivalRequest request) {
+        Set<String> played = request.playedVideoIds() == null ? Set.of() : request.playedVideoIds();
+        List<Song> candidates = survivalCatalog().stream()
+                .filter(song -> request.decade() == null || request.decade().equals(survivalDecade(song)))
+                .filter(song -> request.genre() == null || request.genre().equals(survivalGenre(song)))
+                .filter(song -> !played.contains(song.getYoutubeVideoId()))
+                .toList();
+        return candidates.isEmpty() ? Optional.empty()
+                : Optional.of(toChallengeResponse("random", null, candidates.get(random.nextInt(candidates.size()))));
+    }
+
+    public List<SurvivalSongGroup> getSurvivalOptions() {
+        return survivalCatalog().stream()
+                .collect(Collectors.groupingBy(song -> new SurvivalCategory(survivalDecade(song), survivalGenre(song)),
+                        Collectors.counting()))
+                .entrySet().stream()
+                .map(entry -> new SurvivalSongGroup(entry.getKey().decade(), entry.getKey().genre(), entry.getValue()))
+                .toList();
+    }
+
+    private List<Song> survivalCatalog() {
+        Set<String> videoIds = new HashSet<>();
+        return songRepository.findAll(Sort.by("id")).stream()
+                .filter(song -> song.getYoutubeVideoId() != null && !song.getYoutubeVideoId().isBlank())
+                .filter(song -> videoIds.add(song.getYoutubeVideoId()))
+                .toList();
+    }
+
+    private Integer survivalDecade(Song song) {
+        return song.getYear() == null ? null : Math.floorDiv(song.getYear(), 10) * 10;
+    }
+
+    private String survivalGenre(Song song) {
+        return switch (normalize(song.getGenre()).replace(" ", "")) {
+            case "pop", "kpop", "latinpop", "electropop", "synthpop", "britpop" -> "Pop";
+            case "rock", "poprock", "alternativerock", "hardrock", "countryrock", "grunge",
+                    "metal", "numetal", "symphonicmetal" -> "Rock & Metal";
+            case "electronic", "edm", "dance", "eurodance", "disco", "reggaeton" -> "Dance & Electronic";
+            case "hiphop", "rap", "rb", "soul", "funk" -> "Hip-Hop & R&B";
+            default -> "Other";
+        };
+    }
+
     public ChallengeResponse getDailyChallenge() {
         LocalDate today = LocalDate.now(DAILY_CHALLENGE_ZONE);
         Song song = getDailySong(today);
@@ -46,10 +96,22 @@ public class SongService {
     }
 
     public GuessResponse checkGuess(GuessRequest guessRequest) {
+        return checkGuess(guessRequest, false);
+    }
+
+    public GuessResponse checkSurvivalGuess(GuessRequest guessRequest) {
+        return checkGuess(guessRequest, true);
+    }
+
+    private GuessResponse checkGuess(GuessRequest guessRequest, boolean acceptAliases) {
         Song song = findByYoutubeVideoId(guessRequest.getYoutubeVideoId());
 
         boolean correctTitle = matchesWithAllowedTypos(song.getTitle(), guessRequest.getTitleGuess());
         boolean correctArtist = matchesWithAllowedTypos(song.getArtist(), guessRequest.getArtistGuess());
+        if (acceptAliases) {
+            correctTitle = correctTitle || matchesAlias(song.getTitleAliases(), guessRequest.getTitleGuess());
+            correctArtist = correctArtist || matchesAlias(song.getArtistAliases(), guessRequest.getArtistGuess());
+        }
         boolean correctGenre = normalize(song.getGenre()).equals(normalize(guessRequest.getGenreGuess()));
         boolean correctYear = song.getYear() != null
                 && song.getYear().equals(guessRequest.getYearGuess());
@@ -127,6 +189,12 @@ public class SongService {
 
         return levenshteinDistance(normalizedExpected,
                 normalizedGuess) <= allowedTypoCount(normalizedExpected.length());
+    }
+
+    private boolean matchesAlias(String aliases, String guess) {
+        String normalizedGuess = normalize(guess);
+        return aliases != null && !normalizedGuess.isEmpty()
+                && aliases.lines().map(this::normalize).anyMatch(normalizedGuess::equals);
     }
 
     private int allowedTypoCount(int answerLength) {

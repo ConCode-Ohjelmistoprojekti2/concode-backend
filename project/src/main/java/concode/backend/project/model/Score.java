@@ -36,6 +36,7 @@ public class Score {
     private ScoreMode mode;
 
     private LocalDate challengeDate;
+    private Integer scoringVersion;
 
     @Column(nullable = false)
     private OffsetDateTime createdAt;
@@ -44,11 +45,17 @@ public class Score {
     }
 
     public Score(UUID userId, String playerName, BigDecimal score, ScoreMode mode, LocalDate challengeDate) {
+        this(userId, playerName, score, mode, challengeDate, null);
+    }
+
+    public Score(UUID userId, String playerName, BigDecimal score, ScoreMode mode, LocalDate challengeDate,
+            Integer scoringVersion) {
         this.userId = userId;
         this.playerName = playerName;
         this.score = score;
         this.mode = mode;
         this.challengeDate = challengeDate;
+        this.scoringVersion = scoringVersion;
         this.createdAt = OffsetDateTime.now();
     }
 

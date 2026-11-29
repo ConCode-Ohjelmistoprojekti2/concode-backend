@@ -25,11 +25,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS profiles_username_lower_unique
     ON profiles (LOWER(username));
 
 ALTER TABLE scores ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE scores ADD COLUMN IF NOT EXISTS scoring_version INTEGER;
 
 ALTER TABLE scores
     ALTER COLUMN score TYPE NUMERIC(10, 2)
     USING score::NUMERIC(10, 2);
 
-CREATE UNIQUE INDEX IF NOT EXISTS scores_one_run_per_user_per_day_idx
-    ON scores (user_id, mode, challenge_date)
+CREATE UNIQUE INDEX IF NOT EXISTS scores_one_run_per_version_per_day_idx
+    ON scores (user_id, mode, challenge_date, COALESCE(scoring_version, 0))
     WHERE user_id IS NOT NULL;
