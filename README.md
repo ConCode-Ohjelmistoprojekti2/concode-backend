@@ -1,8 +1,8 @@
 [![CI](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml)
 
-# ConCode — Music Video Guessing Game (backend)
+# Songster — Music Video Guessing Game (backend)
 
-ConCode is a music-video guessing game: watch a YouTube music-video clip, guess
+Songster is a music-video guessing game: watch a YouTube music-video clip, guess
 the artist and song, and collect points. The API supports daily and survival
 challenges, genre filtering, answer checking, user profiles, and leaderboards.
 
@@ -22,13 +22,25 @@ embedded on the frontend from YouTube.
 
 ## Run locally
 
-Prerequisites: Java 21 and a PostgreSQL/Supabase database. Copy
-`project/src/main/resources/application-local.properties.example` to
-`application-local.properties`, then fill in the database and Supabase values.
-The local configuration file contains secrets and must not be committed.
+Install Java 21 and set up a PostgreSQL database for local development, either
+locally or in your own Supabase project. From the backend repository root, copy the
+[local configuration template](project/src/main/resources/application-local.properties.example):
 
 ```bash
 cd project
+cp -n src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+```
+
+Open `src/main/resources/application-local.properties` and fill in `DB_URL`,
+`DB_USERNAME`, and `DB_PASSWORD` for your development database. Use a JDBC URL
+starting with `jdbc:postgresql://`. To test sign-in and saving scores, also set
+`SUPABASE_JWT_ISSUER` and `SUPABASE_JWT_JWK_SET_URI` for your Supabase project.
+The template allows the local frontend at `http://localhost:5173`. Git ignores
+`application-local.properties` so database credentials stay local.
+
+Then start the backend from `project`:
+
+```bash
 ./mvnw spring-boot:run
 ```
 
@@ -89,35 +101,40 @@ cd project
 
 ## Data model
 
-`profiles.id` and `scores.user_id` refer to Supabase Authentication users.
+Both `profiles.id` and `scores.user_id` reference `auth.users.id` in Supabase.
+Each profile belongs to one user. Legacy scores may have a null `user_id`, while
+new scores are linked to the authenticated player. The `song` table is independent.
 
 ```mermaid
 erDiagram
-    AUTH_USER ||--o| PROFILE : has
-    AUTH_USER ||--o{ SCORE : saves
-    PROFILE {
-        UUID id PK
-        VARCHAR username UK
-        TIMESTAMPTZ created_at
+    auth_user["auth.users"] {
+        uuid id PK
     }
-    SCORE {
-        BIGINT id PK
-        UUID user_id FK
-        VARCHAR player_name
-        DECIMAL score
-        VARCHAR mode
-        DATE challenge_date
-        INTEGER scoring_version
-        TIMESTAMPTZ created_at
+    auth_user ||--o| profiles : has
+    auth_user |o..o{ scores : saves
+    profiles {
+        uuid id PK, FK
+        varchar username UK
+        timestamptz created_at
     }
-    SONG {
-        BIGINT id PK
-        VARCHAR title
-        VARCHAR artist
-        VARCHAR youtube_video_id
-        INTEGER release_year
-        VARCHAR genre
-        TEXT title_aliases
-        TEXT artist_aliases
+    scores {
+        int8 id PK
+        varchar player_name
+        numeric score
+        varchar mode
+        date challenge_date "nullable"
+        timestamptz created_at
+        uuid user_id FK "nullable"
+        int4 scoring_version "nullable"
+    }
+    song {
+        int8 id PK
+        varchar artist
+        varchar title
+        varchar youtube_video_id
+        int4 release_year
+        varchar genre
+        text artist_aliases
+        text title_aliases
     }
 ```
