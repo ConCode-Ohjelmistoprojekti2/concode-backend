@@ -11,6 +11,7 @@ challenges, genre filtering, answer checking, user profiles, and leaderboards.
 - [Frontend application](https://concode-frontend.onrender.com)
 - [Backend API](https://concode-backend-git-con-code.2.rahtiapp.fi)
 - [Swagger / OpenAPI documentation](https://concode-backend-git-con-code.2.rahtiapp.fi/swagger-ui/index.html)
+- [Project backlog](https://github.com/orgs/ConCode-Ohjelmistoprojekti2/projects/1)
 - [Backend GitHub Issues](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/issues)
 - [Frontend repository](https://github.com/ConCode-Ohjelmistoprojekti2/concode-frontend)
 
