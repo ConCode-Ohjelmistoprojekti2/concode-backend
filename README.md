@@ -1,186 +1,140 @@
+[![CI](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml)
 
- # Music Video Guessing Game
-[![Java CI with Maven](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/actions/workflows/ci.yml)
+# Songster — Music Video Guessing Game (backend)
 
-## Project idea
+Songster is a music-video guessing game: watch a YouTube music-video clip, guess
+the artist and song, and collect points. The API supports daily and survival
+challenges, genre filtering, answer checking, user profiles, and leaderboards.
 
-Music Video Guessing Game is a music-based guessing game where the player tries to identify songs and artists by watching music videos.
+## Links
 
-Unlike traditional song guessing games that only play a short audio clip, our game uses the actual music video as part of the gameplay. The player can use both the music and visual clues from the video to find the correct answer.
-
-Music videos will be embedded into the game using YouTube.
-
-## MVP
-
-The minimum viable product will include:
-
-* A playable guessing game with multiple rounds
-* Embedded YouTube music videos
-* Randomly selected songs
-* Guessing the song title and/or artist
-* Basic scoring system
-* Final score after the game
-
-For the MVP, the songs and their information can be stored in our own database or predefined song list.
-
-## Possible additional features
-
-After the MVP is completed, possible features include:
-
-* Different genres and decades
-* Difficulty levels
-* Different video clip lengths
-* High scores and leaderboard
-* User accounts
-* Multiplayer mode
-* Additional questions, such as release year or genre
+- [Frontend application](https://concode-frontend.onrender.com)
+- [Backend API](https://concode-backend-git-con-code.2.rahtiapp.fi)
+- [Swagger / OpenAPI documentation](https://concode-backend-git-con-code.2.rahtiapp.fi/swagger-ui/index.html)
+- [Backend GitHub Issues](https://github.com/ConCode-Ohjelmistoprojekti2/concode-backend/issues)
+- [Frontend repository](https://github.com/ConCode-Ohjelmistoprojekti2/concode-frontend)
 
 ## Technologies
 
-The backend uses Java 21 and Spring Boot to provide a REST API. Song data is currently stored locally in a JSON file, so no separate database is used. OpenAPI/Swagger provides API documentation, and YouTube videos are used by the frontend for gameplay.
+Java 21, Spring Boot, Spring MVC, Spring Data JPA, Spring Security (Supabase
+JWT), PostgreSQL/Supabase, Maven, and springdoc-openapi. Music videos are
+embedded on the frontend from YouTube.
 
-## Running the application
+## Run locally
 
-From the `project` directory, start the backend with:
+Install Java 21 and set up a PostgreSQL database for local development, either
+locally or in your own Supabase project. From the backend repository root, copy the
+[local configuration template](project/src/main/resources/application-local.properties.example):
+
+```bash
+cd project
+cp -n src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+```
+
+Open `src/main/resources/application-local.properties` and fill in `DB_URL`,
+`DB_USERNAME`, and `DB_PASSWORD` for your development database. Use a JDBC URL
+starting with `jdbc:postgresql://`. To test sign-in and saving scores, also set
+`SUPABASE_JWT_ISSUER` and `SUPABASE_JWT_JWK_SET_URI` for your Supabase project.
+The template allows the local frontend at `http://localhost:5173`. Git ignores
+`application-local.properties` so database credentials stay local.
+
+Then start the backend from `project`:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-The application starts on `http://localhost:8080`.
+The API runs at `http://localhost:8080`; local Swagger is at
+`http://localhost:8080/swagger-ui/index.html`.
 
-## Tests
+For a new Supabase database, initialize the schema and run
+[`leaderboard.sql`](project/database/leaderboard.sql) in the SQL Editor. For an
+existing database, run [`survival-improvements.sql`](project/database/survival-improvements.sql)
+to update Survival scoring and seed aliases. Hibernate can create tables locally,
+but the SQL scripts also configure indexes and constraints.
 
-Tests use JUnit and Spring's MockMvc. They check that daily and random challenges contain the expected data, that correct guesses are accepted, that the random-challenge endpoint returns the expected JSON, and that the Spring application context starts.
+### Authentication setup
 
-Run all tests from the `project` directory:
+Enable email authentication in Supabase. Set the Site URL to the deployed
+frontend and add that URL and `http://localhost:5173` to the allowed redirect
+URLs for confirmation and password resets. Configure the backend with
+`SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_JWK_SET_URI`, and `APP_ALLOWED_ORIGINS`;
+the Supabase project must use asymmetric JWT signing keys. Configure a custom
+SMTP sender before public launch. Never put database passwords, service-role
+keys, or JWT signing keys in frontend environment variables.
 
-```bash
-./mvnw test
-```
+### Docker
 
-## Swagger documentation
-Link: https://concode-backend-git-con-code.2.rahtiapp.fi/swagger-ui/index.html
-
-## Deployment
-
-The frontend is deployed on Render and connected to this backend: [concode-frontend.onrender.com](https://concode-frontend.onrender.com). The backend can also be deployed as a Docker container using the included `project/Dockerfile`; it exposes port 8080.
+The backend can also run as a container; provide the same database and Supabase
+settings as environment variables when starting it.
 
 ```bash
 cd project
 docker build -t music-video-game-backend .
-docker run -p 8080:8080 music-video-game-backend
+docker run -p 8080:8080 --env-file .env music-video-game-backend
 ```
 
-## Goal
+Create `project/.env` with the values from the local configuration example
+before running the container, and keep it private.
 
-The goal of the project is to create our own version of a music guessing game where the music video itself is an important part of the experience instead of only playing the song audio.
+## Accounts and leaderboards
 
-## Database Model
+Players can play without signing in; saving a score requires an account. The
+public leaderboard shows usernames, not email addresses. Accounts can save one
+score per mode and scoring version per Helsinki day; the Survival leaderboard
+shows each player's best saved Survival score. Read the leaderboards at
+`GET /api/scores/leaderboard/daily` and `GET /api/scores/leaderboard/random`.
 
-Con Code uses a PostgreSQL database hosted on Supabase. The database currently contains a `song` table that stores the music data used in the game.
+For Survival, accepted alternative answers can be added to `song.title_aliases`
+and `song.artist_aliases`, one spelling per line. Daily Song uses its own
+matching rules.
 
-The table contains the song's title, artist, YouTube video ID, release year and genre. Each song has a unique primary key (`id`).
+## Tests
 
-The backend uses Spring Data JPA to retrieve songs from the database for Survival Mode and Daily Song challenges.
+Unit and web-layer integration tests cover song selection, guessing, scores,
+and application startup. They use JUnit, Spring Boot Test, and MockMvc.
 
-### Entity Relationship Diagram
+```bash
+cd project
+./mvnw test
+```
+
+## Data model
+
+Both `profiles.id` and `scores.user_id` reference `auth.users.id` in Supabase.
+Each profile belongs to one user. Legacy scores may have a null `user_id`, while
+new scores are linked to the authenticated player. The `song` table is independent.
 
 ```mermaid
 erDiagram
-    SONG {
-        BIGINT id PK
-        VARCHAR artist
-        VARCHAR title
-        VARCHAR youtube_video_id
-        INTEGER release_year
-        VARCHAR genre
+    auth_user["auth.users"] {
+        uuid id PK
+    }
+    auth_user ||--o| profiles : has
+    auth_user |o..o{ scores : saves
+    profiles {
+        uuid id PK, FK
+        varchar username UK
+        timestamptz created_at
+    }
+    scores {
+        int8 id PK
+        varchar player_name
+        numeric score
+        varchar mode
+        date challenge_date "nullable"
+        timestamptz created_at
+        uuid user_id FK "nullable"
+        int4 scoring_version "nullable"
+    }
+    song {
+        int8 id PK
+        varchar artist
+        varchar title
+        varchar youtube_video_id
+        int4 release_year
+        varchar genre
+        text artist_aliases
+        text title_aliases
     }
 ```
-
-Currently, the database contains only one application table, so there are no relationships between entities to illustrate.
-
-The database model may be expanded in future development to support user accounts, saved game results and leaderboards.
-
-## Leaderboards
-
-The backend includes a simple, anonymous leaderboard. The frontend calculates the score from the existing guess responses and sends the final total with a player name. 
-
-Before using it, run [`project/database/leaderboard.sql`](project/database/leaderboard.sql) once in the Supabase SQL Editor. In a local setup, Hibernate may create the `scores` table automatically because `spring.jpa.hibernate.ddl-auto=update` is enabled, but the SQL file also adds the leaderboard indexes.
-
-Submit a score after the game ends:
-
-```http
-POST /api/scores
-Content-Type: application/json
-
-{
-  "playerName": "Ada",
-  "score": 8,
-  "mode": "DAILY"
-}
-```
-
-`mode` can be `DAILY` or `RANDOM` (lowercase is also accepted). Daily scores are automatically saved for the current date in the Europe/Helsinki time zone.
-
-Read the top 10 scores:
-
-```text
-GET /api/scores/leaderboard/daily
-GET /api/scores/leaderboard/random
-``` 
-
-## Accounts and authenticated scores
-
-Players can create an account with a username, email address, and password. They can play without signing in, but signing in is required to save a score. The username is the public leaderboard name; email addresses are never returned by the leaderboard API.
-
-Each account can save one score per mode per Europe/Helsinki day. Daily scores therefore have one entry per player for that challenge, and the Survival leaderboard selects each player's best saved Survival score.
-
-### Supabase setup
-
-1. In the existing Supabase project, open **Authentication → Sign In / Providers → Email** and enable Email. Keep **Confirm email** enabled for a real deployment.
-2. In **Authentication → URL Configuration**, set the Site URL to the deployed frontend URL. Add the deployed frontend URL and `http://localhost:5173` to Redirect URLs. This is required for confirmation and password-reset links.
-3. Run [`project/database/leaderboard.sql`](project/database/leaderboard.sql) in the Supabase SQL Editor. It creates the public `profiles` table and links scores to `auth.users`.
-4. Create the frontend environment file from the values in **Project Settings → API**:
-
-   ```dotenv
-   VITE_BACKEND_URL=https://your-backend.example
-   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-   ```
-
-5. Configure the backend deployment environment:
-
-   ```dotenv
-   SUPABASE_JWT_ISSUER=https://your-project-ref.supabase.co/auth/v1
-   SUPABASE_JWT_JWK_SET_URI=https://your-project-ref.supabase.co/auth/v1/.well-known/jwks.json
-   APP_ALLOWED_ORIGINS=https://your-frontend.example,http://localhost:5173
-   ```
-
-   The Supabase project must use asymmetric JWT signing keys, so the backend can validate tokens using its public JWKS endpoint. Never place a Supabase service-role key, database password, or JWT signing key in a Vite variable.
-
-6. Configure custom SMTP before public launch. Supabase's supplied email sender is for development only and is severely rate-limited; confirmation and reset emails require a production email sender.
-
-Con Code uses a PostgreSQL database hosted on Supabase. The database currently contains a `song` table that stores the music data used in the game.
-
-The table contains the song's title, artist, YouTube video ID, release year and genre. Each song has a unique primary key (`id`).
-
-The backend uses Spring Data JPA to retrieve songs from the database for Survival Mode and Daily Song challenges.
-
-### Entity Relationship Diagram
-
-```mermaid
-erDiagram
-    SONG {
-        BIGINT id PK
-        VARCHAR artist
-        VARCHAR title
-        VARCHAR youtube_video_id
-        INTEGER release_year
-        VARCHAR genre
-    }
-```
-
-Currently, the database contains only one application table, so there are no relationships between entities to illustrate.
-
-The database model may be expanded in future development to support user accounts, saved game results and leaderboards.

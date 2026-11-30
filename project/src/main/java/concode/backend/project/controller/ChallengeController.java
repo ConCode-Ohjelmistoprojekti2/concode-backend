@@ -1,5 +1,8 @@
 package concode.backend.project.controller;
 
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -9,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import concode.backend.project.dto.ChallengeResponse;
 import concode.backend.project.dto.GuessRequest;
 import concode.backend.project.dto.GuessResponse;
+import concode.backend.project.dto.SurvivalRequest;
+import concode.backend.project.dto.SurvivalSongGroup;
 import concode.backend.project.service.SongService;
 import jakarta.validation.Valid;
 
@@ -30,6 +35,23 @@ public class ChallengeController {
     @GetMapping("/random")
     public ChallengeResponse getRandomChallenge() {
         return songService.getRandomChallenge();
+    }
+
+    @PostMapping("/random")
+    public ResponseEntity<ChallengeResponse> getNextSurvivalChallenge(@RequestBody SurvivalRequest request) {
+        return songService.getNextSurvivalChallenge(request)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/random/options")
+    public List<SurvivalSongGroup> getSurvivalOptions() {
+        return songService.getSurvivalOptions();
+    }
+
+    @PostMapping("/random/guess")
+    public GuessResponse checkSurvivalGuess(@Valid @RequestBody GuessRequest request) {
+        return songService.checkSurvivalGuess(request);
     }
 
     @PostMapping("/guess")
